@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111522">
+    <meta name="description" content="A quick, private-word party game for your phones.">
+    <title>Impostor — a party game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Impostor home">
+          <span class="brand-mark" aria-hidden="true">i</span>
+          <span>impostor</span>
+        </a>
+        <span class="topbar-note"><span class="live-dot"></span> PLAY TOGETHER</span>
+      </header>
+
+      <section id="screen" aria-live="polite"></section>
+
+      <footer class="footer">A little bluffing. A lot of laughing.</footer>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
