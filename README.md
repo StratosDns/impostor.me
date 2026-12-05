@@ -2,7 +2,7 @@
 
 A phone-friendly, real-time party game. One player is secretly the impostor; everyone else sees the same word. The impostor gets a related word as a clue.
 
-The interface is available in English and Greek. The host chooses the language, and it is shared with everyone in the room.
+The interface and word-and-hint deck are available in English and Greek. The host chooses the language, and it is shared with everyone in the room.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ Open `http://localhost:3000` on a phone or computer. To play with friends on the
 - Discuss the word, vote to skip if you want to move on, or end the discussion and vote for the impostor.
 - Once every connected player votes, reveal the results. The next round starts when everyone marks themselves ready.
 - Use **Leave room** in the top bar to exit the current game.
-- No score is kept. Each room uses a shuffled pool of 1,140 unique word-and-hint cases before repeating.
+- No score is kept. Each language has 1,140 unique word-and-hint cases, shuffled before repeating.
 
 Rooms live in server memory and reset when the server restarts.
 

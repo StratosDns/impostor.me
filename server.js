@@ -3,7 +3,7 @@ const path = require("node:path");
 const express = require("express");
 const http = require("node:http");
 const { Server } = require("socket.io");
-const cases = require("./data/cases");
+const casesByLanguage = require("./data/cases");
 
 const app = express();
 const server = http.createServer(app);
@@ -89,8 +89,18 @@ function privateRole(room, player) {
   });
 }
 
+function updateRoundLanguage(room) {
+  const game = room.game;
+  if (!game) return;
+  const selectedCase = casesByLanguage[room.language][game.caseIndex];
+  game.word = selectedCase.word;
+  game.hint = selectedCase.hint;
+  for (const player of room.players.values()) privateRole(room, player);
+}
+
 function beginRound(room) {
   const used = room.usedCases;
+  const cases = casesByLanguage[room.language];
   if (used.size === cases.length) used.clear();
   let index;
   do {
@@ -104,6 +114,7 @@ function beginRound(room) {
   room.game = {
     phase: "active",
     roundNumber: (room.game?.roundNumber || 0) + 1,
+    caseIndex: index,
     word: selectedCase.word,
     hint: selectedCase.hint,
     impostorId: impostor.id,
@@ -209,6 +220,7 @@ io.on("connection", (socket) => {
     if (player.id !== room.hostId) return sendError(socket, "Only the host can change the language.");
     if (language !== "en" && language !== "el") return sendError(socket, "Choose a supported language.");
     room.language = language;
+    updateRoundLanguage(room);
     broadcastRoom(room);
   });
 
