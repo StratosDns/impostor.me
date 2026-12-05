@@ -123,6 +123,20 @@ function sendError(socket, message) {
   socket.emit("game-error", message);
 }
 
+function updateVoteTally(game) {
+  game.votesByTarget.clear();
+  for (const targetId of game.votes.values()) {
+    game.votesByTarget.set(targetId, (game.votesByTarget.get(targetId) || 0) + 1);
+  }
+}
+
+function finishVotingIfReady(room) {
+  const game = room.game;
+  if (game?.phase !== "voting" || !onlinePlayers(room).every((player) => game.votes.has(player.id))) return;
+  game.phase = "results";
+  for (const participant of room.players.values()) participant.ready = false;
+}
+
 function joinRoom(socket, room, player) {
   socket.data.roomCode = room.code;
   socket.data.playerId = player.id;
@@ -182,6 +196,52 @@ io.on("connection", (socket) => {
     joinRoom(socket, room, player);
   });
 
+  socket.on("leave-room", () => {
+    const found = findPlayer(socket);
+    if (!found) {
+      socket.emit("room-left");
+      return;
+    }
+
+    const { room, player } = found;
+    const game = room.game;
+    room.players.delete(player.id);
+    socket.leave(room.code);
+    socket.leave(player.id);
+    socket.data.roomCode = null;
+    socket.data.playerId = null;
+
+    if (room.hostId === player.id) room.hostId = onlinePlayers(room)[0]?.id || null;
+
+    if (game) {
+      game.skipVotes.delete(player.id);
+      for (const [voterId, targetId] of game.votes) {
+        if (voterId === player.id || targetId === player.id) game.votes.delete(voterId);
+      }
+      updateVoteTally(game);
+
+      if (game.phase === "active" && game.skipVotes.size > onlinePlayers(room).length / 2) {
+        game.skipped = true;
+        game.phase = "voting";
+      }
+      finishVotingIfReady(room);
+      if (
+        game.phase === "results" &&
+        onlinePlayers(room).length >= 3 &&
+        onlinePlayers(room).every((onlinePlayer) => onlinePlayer.ready)
+      ) {
+        beginRound(room);
+      } else {
+        broadcastRoom(room);
+      }
+    } else {
+      broadcastRoom(room);
+    }
+
+    socket.emit("room-left");
+    if (onlinePlayers(room).length === 0) rooms.delete(room.code);
+  });
+
   socket.on("start-game", () => {
     const found = findPlayer(socket);
     if (!found) return;
@@ -226,14 +286,8 @@ io.on("connection", (socket) => {
     if (typeof targetId !== "string" || targetId === player.id) return sendError(socket, "Choose another player to vote for.");
     if (!room.players.has(targetId) || !room.players.get(targetId).online) return sendError(socket, "Choose a player who is still connected.");
     game.votes.set(player.id, targetId);
-    game.votesByTarget.clear();
-    for (const votedFor of game.votes.values()) {
-      game.votesByTarget.set(votedFor, (game.votesByTarget.get(votedFor) || 0) + 1);
-    }
-    if (onlinePlayers(room).every((onlinePlayer) => game.votes.has(onlinePlayer.id))) {
-      game.phase = "results";
-      for (const participant of room.players.values()) participant.ready = false;
-    }
+    updateVoteTally(game);
+    finishVotingIfReady(room);
     broadcastRoom(room);
   });
 
@@ -261,10 +315,7 @@ io.on("connection", (socket) => {
     if (room.hostId === player.id) {
       room.hostId = onlinePlayers(room)[0]?.id || room.hostId;
     }
-    if (room.game?.phase === "voting" && onlinePlayers(room).every((onlinePlayer) => room.game.votes.has(onlinePlayer.id))) {
-      room.game.phase = "results";
-      for (const participant of room.players.values()) participant.ready = false;
-    }
+    finishVotingIfReady(room);
     if (room.game?.phase === "active" && room.game.skipVotes.size > onlinePlayers(room).length / 2) {
       room.game.skipped = true;
       room.game.phase = "voting";

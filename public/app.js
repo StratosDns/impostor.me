@@ -2,6 +2,8 @@
   const socket = io();
   const screen = document.querySelector("#screen");
   const toast = document.querySelector("#toast");
+  const leaveButton = document.querySelector("#leave-room");
+  const topbarNote = document.querySelector(".topbar-note");
   const storageKeys = { playerId: "impostor-player-id", roomCode: "impostor-room-code", name: "impostor-player-name" };
 
   let roomState = null;
@@ -211,6 +213,8 @@
   }
 
   function render() {
+    leaveButton.hidden = !roomState;
+    topbarNote.hidden = Boolean(roomState);
     if (!roomState) return renderHome();
     if (roomState.phase === "lobby") return renderLobby();
     if (roomState.phase === "voting") return renderVoting();
@@ -227,6 +231,11 @@
 
   socket.on("disconnect", () => {
     connectionError = "Connection lost. Trying to reconnect…";
+    render();
+  });
+
+  socket.on("connect_error", () => {
+    connectionError = "Can't reach the game server. Retrying…";
     render();
   });
 
@@ -256,7 +265,29 @@
     if (roomState) render();
   });
 
-  socket.on("game-error", (message) => showToast(message));
+  socket.on("room-left", () => {
+    roomState = null;
+    privateRole = null;
+    selectedVote = "";
+    connectionError = "";
+    localStorage.removeItem(storageKeys.roomCode);
+    render();
+  });
+
+  socket.on("game-error", (message) => {
+    if (message === "Your previous room is no longer available.") {
+      roomState = null;
+      privateRole = null;
+      selectedVote = "";
+      connectionError = "The room ended when the game server restarted. Start or join a new room.";
+      localStorage.removeItem(storageKeys.roomCode);
+      render();
+      return;
+    }
+    showToast(message);
+  });
+
+  leaveButton.addEventListener("click", () => socket.emit("leave-room"));
 
   render();
 })();

@@ -17,6 +17,7 @@ Open `http://localhost:3000` on a phone or computer. To play with friends on the
 - Each player uses their own phone and gets a private role card.
 - Discuss the word, vote to skip if you want to move on, or end the discussion and vote for the impostor.
 - Once every connected player votes, reveal the results. The next round starts when everyone marks themselves ready.
+- Use **Leave room** in the top bar to exit the current game.
 - No score is kept. Each room uses a shuffled pool of 1,140 unique word-and-hint cases before repeating.
 
 Rooms live in server memory and reset when the server restarts.

@@ -46,6 +46,8 @@ button { cursor: pointer; }
   border-bottom: 1px solid rgba(255,255,255,.07);
 }
 
+.topbar-note[hidden], #leave-room[hidden] { display: none; }
+
 .brand {
   display: inline-flex;
   align-items: center;
