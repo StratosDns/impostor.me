@@ -23,6 +23,10 @@ function normalizeCode(value) {
   return typeof value === "string" ? value.trim().toUpperCase() : "";
 }
 
+function normalizeLanguage(value) {
+  return value === "el" ? "el" : "en";
+}
+
 function makeRoomCode() {
   let code;
   do {
@@ -49,6 +53,7 @@ function publicState(room) {
   const state = {
     code: room.code,
     hostId: room.hostId,
+    language: room.language,
     players,
     phase: game?.phase || "lobby",
     roundNumber: game?.roundNumber || 0
@@ -150,7 +155,7 @@ function joinRoom(socket, room, player) {
 }
 
 io.on("connection", (socket) => {
-  socket.on("create-room", ({ name, playerId } = {}) => {
+  socket.on("create-room", ({ name, playerId, language } = {}) => {
     const clean = cleanName(name);
     if (!clean) return sendError(socket, "Enter your name to create a room.");
     const id = typeof playerId === "string" && playerId.length <= 64 ? playerId : crypto.randomUUID();
@@ -159,6 +164,7 @@ io.on("connection", (socket) => {
     const room = {
       code,
       hostId: id,
+      language: normalizeLanguage(language),
       players: new Map([[id, player]]),
       game: null,
       usedCases: new Set()
@@ -194,6 +200,16 @@ io.on("connection", (socket) => {
     if (!room || !player) return sendError(socket, "Your previous room is no longer available.");
     if (player.online) return sendError(socket, "This player is already connected in another tab.");
     joinRoom(socket, room, player);
+  });
+
+  socket.on("set-language", ({ language } = {}) => {
+    const found = findPlayer(socket);
+    if (!found) return;
+    const { room, player } = found;
+    if (player.id !== room.hostId) return sendError(socket, "Only the host can change the language.");
+    if (language !== "en" && language !== "el") return sendError(socket, "Choose a supported language.");
+    room.language = language;
+    broadcastRoom(room);
   });
 
   socket.on("leave-room", () => {

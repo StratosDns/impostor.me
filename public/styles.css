@@ -48,6 +48,26 @@ button { cursor: pointer; }
 
 .topbar-note[hidden], #leave-room[hidden] { display: none; }
 
+.language-control { display: inline-flex; }
+.language-select {
+  min-height: 36px;
+  padding: 0 27px 0 10px;
+  border: 1px solid #3a4358;
+  border-radius: 10px;
+  background: #191e2d;
+  color: var(--text);
+  font-size: 12px;
+}
+.language-select:disabled { cursor: not-allowed; opacity: .8; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -277,6 +297,9 @@ h2 { margin-bottom: 10px; font-size: clamp(28px, 7vw, 38px); line-height: 1.08; 
 @media (max-width: 520px) {
   .app-shell { width: min(100% - 28px, 460px); }
   .topbar { min-height: 66px; }
+  .topbar-note { display: none; }
+  .language-select { min-height: 34px; padding-left: 8px; font-size: 11px; }
+  #leave-room { min-height: 34px; padding: 0 9px; font-size: 11px; }
   #screen { justify-content: flex-start; padding: 34px 0 24px; }
   .home-grid { grid-template-columns: 1fr; }
   .form-panel { padding: 18px; }

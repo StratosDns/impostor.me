@@ -14,17 +14,24 @@
   <body>
     <main class="app-shell">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Impostor home">
+        <a id="brand-home" class="brand" href="/" aria-label="Impostor home">
           <span class="brand-mark" aria-hidden="true">i</span>
           <span>impostor</span>
         </a>
         <span class="topbar-note"><span class="live-dot"></span> PLAY TOGETHER</span>
+        <label class="language-control">
+          <span class="visually-hidden" id="language-label">Language</span>
+          <select id="language-select" class="language-select" aria-labelledby="language-label">
+            <option value="en">English</option>
+            <option value="el">Ελληνικά</option>
+          </select>
+        </label>
         <button id="leave-room" class="button small ghost" type="button" hidden>Leave room</button>
       </header>
 
       <section id="screen" aria-live="polite"></section>
 
-      <footer class="footer">A little bluffing. A lot of laughing.</footer>
+      <footer id="footer" class="footer">A little bluffing. A lot of laughing.</footer>
     </main>
     <div id="toast" class="toast" role="status" aria-live="assertive"></div>
     <script src="/socket.io/socket.io.js"></script>

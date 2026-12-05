@@ -2,6 +2,8 @@
 
 A phone-friendly, real-time party game. One player is secretly the impostor; everyone else sees the same word. The impostor gets a related word as a clue.
 
+The interface is available in English and Greek. The host chooses the language, and it is shared with everyone in the room.
+
 ## Run locally
 
 ```sh
