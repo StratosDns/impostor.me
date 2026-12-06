@@ -34,6 +34,16 @@
       <footer id="footer" class="footer">A little bluffing. A lot of laughing.</footer>
     </main>
     <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+    <dialog id="qr-dialog" class="qr-dialog">
+      <div class="qr-dialog-content">
+        <button id="close-qr" class="button small ghost qr-close" type="button" aria-label="Close">×</button>
+        <p id="qr-eyebrow" class="eyebrow">INVITE FRIENDS</p>
+        <h2 id="qr-title">Scan to join</h2>
+        <img id="room-qr" class="room-qr" alt="QR code to join this room">
+        <p id="qr-hint" class="hint">Scan this code with your phone camera to open the room.</p>
+        <button id="copy-invite" class="button secondary" type="button">Copy invite link</button>
+      </div>
+    </dialog>
     <script src="/socket.io/socket.io.js"></script>
     <script src="/app.js"></script>
   </body>

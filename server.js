@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const express = require("express");
 const http = require("node:http");
+const QRCode = require("qrcode");
 const { Server } = require("socket.io");
 const casesByLanguage = require("./data/cases");
 
@@ -14,6 +15,23 @@ const ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_PLAYERS = 12;
 
 app.use(express.static(path.join(__dirname, "public")));
+
+app.get("/api/rooms/:code/qr.svg", async (req, res, next) => {
+  const room = rooms.get(normalizeCode(req.params.code));
+  if (!room) return res.sendStatus(404);
+
+  const forwardedProtocol = req.get("x-forwarded-proto")?.split(",")[0];
+  const protocol = forwardedProtocol === "https" || req.secure ? "https" : "http";
+  const joinUrl = new URL("/", `${protocol}://${req.get("host")}`);
+  joinUrl.searchParams.set("join", room.code);
+
+  try {
+    const svg = await QRCode.toString(joinUrl.toString(), { type: "svg", width: 256, margin: 1 });
+    res.type("image/svg+xml").send(svg);
+  } catch (error) {
+    next(error);
+  }
+});
 
 function cleanName(value) {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 20) : "";
@@ -42,6 +60,26 @@ function onlinePlayers(room) {
   return [...room.players.values()].filter((player) => player.online);
 }
 
+function publicRoomList() {
+  return [...rooms.values()]
+    .filter((room) =>
+      room.visibility === "public" &&
+      !room.game &&
+      onlinePlayers(room).length > 0 &&
+      onlinePlayers(room).length < MAX_PLAYERS
+    )
+    .map((room) => ({
+      code: room.code,
+      language: room.language,
+      playerCount: onlinePlayers(room).length,
+      capacity: MAX_PLAYERS
+    }));
+}
+
+function broadcastPublicRooms() {
+  io.emit("public-rooms", publicRoomList());
+}
+
 function publicState(room) {
   const game = room.game;
   const players = [...room.players.values()].map(({ id, name, online, ready }) => ({
@@ -54,6 +92,7 @@ function publicState(room) {
     code: room.code,
     hostId: room.hostId,
     language: room.language,
+    visibility: room.visibility,
     players,
     phase: game?.phase || "lobby",
     roundNumber: game?.roundNumber || 0
@@ -163,10 +202,11 @@ function joinRoom(socket, room, player) {
   socket.emit("room-joined", { code: room.code, playerId: player.id });
   if (room.game && room.game.phase !== "lobby") privateRole(room, player);
   broadcastRoom(room);
+  broadcastPublicRooms();
 }
 
 io.on("connection", (socket) => {
-  socket.on("create-room", ({ name, playerId, language } = {}) => {
+  socket.on("create-room", ({ name, playerId, language, visibility } = {}) => {
     const clean = cleanName(name);
     if (!clean) return sendError(socket, "Enter your name to create a room.");
     const id = typeof playerId === "string" && playerId.length <= 64 ? playerId : crypto.randomUUID();
@@ -176,6 +216,7 @@ io.on("connection", (socket) => {
       code,
       hostId: id,
       language: normalizeLanguage(language),
+      visibility: visibility === "public" ? "public" : "private",
       players: new Map([[id, player]]),
       game: null,
       usedCases: new Set()
@@ -183,6 +224,10 @@ io.on("connection", (socket) => {
     rooms.set(code, room);
     joinRoom(socket, room, player);
     socket.emit("room-created", { code, playerId: id });
+  });
+
+  socket.on("list-public-rooms", () => {
+    socket.emit("public-rooms", publicRoomList());
   });
 
   socket.on("join-room", ({ code, name, playerId } = {}) => {
@@ -268,6 +313,7 @@ io.on("connection", (socket) => {
 
     socket.emit("room-left");
     if (onlinePlayers(room).length === 0) rooms.delete(room.code);
+    broadcastPublicRooms();
   });
 
   socket.on("start-game", () => {
@@ -278,6 +324,7 @@ io.on("connection", (socket) => {
     if (onlinePlayers(room).length < 3) return sendError(socket, "At least 3 players are needed to start.");
     if (room.game) return sendError(socket, "The game has already started.");
     beginRound(room);
+    broadcastPublicRooms();
   });
 
   socket.on("skip-vote", () => {
@@ -357,9 +404,13 @@ io.on("connection", (socket) => {
       return;
     }
     broadcastRoom(room);
+    broadcastPublicRooms();
     if (onlinePlayers(room).length === 0) {
       setTimeout(() => {
-        if (onlinePlayers(room).length === 0) rooms.delete(room.code);
+        if (onlinePlayers(room).length === 0) {
+          rooms.delete(room.code);
+          broadcastPublicRooms();
+        }
       }, 30 * 60 * 1000).unref();
     }
   });

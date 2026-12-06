@@ -16,6 +16,8 @@ Open `http://localhost:3000` on a phone or computer. To play with friends on the
 ## Play
 
 - Create a room and share its five-character code. Rooms need at least three players and support up to twelve.
+- Choose private rooms for invite-code access or public rooms that appear in the lobby browser until the game starts.
+- Hosts can display a QR code or copy an invite link; scanning it opens the game with the room code filled in.
 - Each player uses their own phone and gets a private role card.
 - Discuss the word, vote to skip if you want to move on, or end the discussion and vote for the impostor.
 - Once every connected player votes, reveal the results. The next round starts when everyone marks themselves ready.

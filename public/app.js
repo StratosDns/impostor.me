@@ -8,6 +8,8 @@
   const languageLabel = document.querySelector("#language-label");
   const footer = document.querySelector("#footer");
   const brandHome = document.querySelector("#brand-home");
+  const qrDialog = document.querySelector("#qr-dialog");
+  const qrImage = document.querySelector("#room-qr");
   const storageKeys = { playerId: "impostor-player-id", roomCode: "impostor-room-code", name: "impostor-player-name" };
 
   const translations = {
@@ -22,6 +24,23 @@
       orJoin: "OR JOIN A ROOM",
       roomCode: "ROOM CODE",
       join: "Join",
+      roomType: "Room visibility",
+      privateRoom: "Private",
+      privateRoomHint: "Only people with the room code can join.",
+      publicRoom: "Public",
+      publicRoomHint: "Anyone can find and join while the lobby is open.",
+      publicRooms: "Public rooms",
+      noPublicRooms: "No public rooms are open right now.",
+      joinRoom: "Join room",
+      roomPlayers: "{count} / {capacity} players",
+      english: "English",
+      greek: "Greek",
+      qrInvite: "INVITE FRIENDS",
+      qrTitle: "Scan to join",
+      qrHint: "Scan this code with your phone camera to open the room.",
+      copyInvite: "Copy invite link",
+      close: "Close",
+      inviteCopied: "Invite link copied.",
       secretStep: "01 / SECRET",
       secretStepText: "Get a word—or a sneaky hint if you're the impostor.",
       bluffStep: "02 / BLUFF",
@@ -127,6 +146,23 @@
       orJoin: "Ή ΜΠΕΣ ΣΕ ΔΩΜΑΤΙΟ",
       roomCode: "ΚΩΔΙΚΟΣ ΔΩΜΑΤΙΟΥ",
       join: "Σύνδεση",
+      roomType: "Ορατότητα δωματίου",
+      privateRoom: "Ιδιωτικό",
+      privateRoomHint: "Μπαίνουν μόνο όσοι έχουν τον κωδικό.",
+      publicRoom: "Δημόσιο",
+      publicRoomHint: "Όλοι μπορούν να το βρουν και να μπουν όσο περιμένει η παρέα.",
+      publicRooms: "Δημόσια δωμάτια",
+      noPublicRooms: "Δεν υπάρχουν ανοιχτά δημόσια δωμάτια αυτή τη στιγμή.",
+      joinRoom: "Είσοδος στο δωμάτιο",
+      roomPlayers: "{count} / {capacity} παίκτες",
+      english: "Αγγλικά",
+      greek: "Ελληνικά",
+      qrInvite: "ΠΡΟΣΚΑΛΕΣΕ ΦΙΛΟΥΣ",
+      qrTitle: "Σάρωσε για να μπεις",
+      qrHint: "Σάρωσε τον κωδικό με την κάμερα του κινητού για να ανοίξεις το δωμάτιο.",
+      copyInvite: "Αντιγραφή συνδέσμου",
+      close: "Κλείσιμο",
+      inviteCopied: "Ο σύνδεσμος πρόσκλησης αντιγράφηκε.",
       secretStep: "01 / ΜΥΣΤΙΚΟ",
       secretStepText: "Μάθε τη λέξη — ή μια πονηρή υπόδειξη αν είσαι ο απατεώνας.",
       bluffStep: "02 / ΜΠΛΟΦΑ",
@@ -225,6 +261,7 @@
 
   let language = "en";
   let roomState = null;
+  let publicRooms = [];
   let privateRole = null;
   let selectedVote = "";
   let toastTimer;
@@ -252,6 +289,12 @@
     leaveButton.textContent = t("leaveRoom");
     brandHome.setAttribute("aria-label", t("homeLabel"));
     document.querySelector('meta[name="description"]').content = t("description");
+    document.querySelector("#qr-eyebrow").textContent = t("qrInvite");
+    document.querySelector("#qr-title").textContent = t("qrTitle");
+    document.querySelector("#qr-hint").textContent = t("qrHint");
+    document.querySelector("#copy-invite").textContent = t("copyInvite");
+    document.querySelector("#close-qr").setAttribute("aria-label", t("close"));
+    qrImage.alt = t("qrTitle");
   }
 
   function escapeHtml(value) {
@@ -294,7 +337,22 @@
   }
 
   function renderHome() {
-    const savedName = escapeHtml(localStorage.getItem(storageKeys.name) || "");
+    const savedName = escapeHtml(
+      document.querySelector("#player-name")?.value || localStorage.getItem(storageKeys.name) || ""
+    );
+    const joinCode = escapeHtml(
+      document.querySelector("#room-code")?.value || new URLSearchParams(location.search).get("join") || ""
+    );
+    const selectedVisibility = document.querySelector("#room-visibility")?.value || "private";
+    const publicRoomRows = publicRooms.length
+      ? publicRooms.map((room) => `<div class="public-room-row">
+          <div class="public-room-info">
+            <span class="public-room-code">${escapeHtml(room.code)}</span>
+            <span class="public-room-meta">${t("roomPlayers", { count: room.playerCount, capacity: room.capacity })} · ${t(room.language === "el" ? "greek" : "english")}</span>
+          </div>
+          <button class="button small public-room-join" data-room-code="${escapeHtml(room.code)}" type="button">${t("joinRoom")}</button>
+        </div>`).join("")
+      : `<p class="public-room-empty">${t("noPublicRooms")}</p>`;
     screen.innerHTML = `${connectionError ? `<div class="connection-warning">${escapeHtml(connectionError)}</div>` : ""}
       <div class="home-content">
         <p class="eyebrow">${t("homeEyebrow")}</p>
@@ -304,10 +362,16 @@
           <div class="form-panel">
             <label class="field-label" for="player-name">${t("yourName")}</label>
             <input id="player-name" class="input" maxlength="20" autocomplete="nickname" placeholder="${t("namePlaceholder")}" value="${savedName}">
+            <label class="field-label" for="room-visibility" style="margin-top: 15px">${t("roomType")}</label>
+            <select id="room-visibility" class="visibility-select">
+              <option value="private" ${selectedVisibility === "private" ? "selected" : ""}>${t("privateRoom")}</option>
+              <option value="public" ${selectedVisibility === "public" ? "selected" : ""}>${t("publicRoom")}</option>
+            </select>
+            <p id="visibility-help" class="visibility-help">${t(selectedVisibility === "public" ? "publicRoomHint" : "privateRoomHint")}</p>
             <button id="create-room" class="button" style="margin-top: 14px">${t("createRoom")} <span aria-hidden="true">→</span></button>
             <div class="divider">${t("orJoin")}</div>
             <form id="join-form" class="join-form">
-              <input id="room-code" class="input code-input" maxlength="5" autocomplete="off" placeholder="${t("roomCode")}" aria-label="${t("roomCode")}" required>
+              <input id="room-code" class="input code-input" maxlength="5" autocomplete="off" placeholder="${t("roomCode")}" aria-label="${t("roomCode")}" value="${joinCode}" required>
               <button class="button secondary" type="submit">${t("join")}</button>
             </form>
           </div>
@@ -317,11 +381,24 @@
             <div class="how-item"><span class="how-number">${t("voteStep")}</span><p>${t("voteStepText")}</p></div>
           </div>
         </div>
+        <div class="room-card" style="margin-top: 14px">
+          <div class="section-heading"><h3>${t("publicRooms")}</h3><span class="count-pill">${publicRooms.length}</span></div>
+          <div class="public-room-list">${publicRoomRows}</div>
+        </div>
       </div>`;
-    document.querySelector("#create-room").addEventListener("click", () => emitWithName("create-room", { language }));
+    document.querySelector("#create-room").addEventListener("click", () => emitWithName("create-room", {
+      language,
+      visibility: document.querySelector("#room-visibility").value
+    }));
+    document.querySelector("#room-visibility").addEventListener("change", (event) => {
+      document.querySelector("#visibility-help").textContent = t(event.target.value === "public" ? "publicRoomHint" : "privateRoomHint");
+    });
     document.querySelector("#join-form").addEventListener("submit", (event) => {
       event.preventDefault();
       emitWithName("join-room", { code: document.querySelector("#room-code").value });
+    });
+    document.querySelectorAll(".public-room-join").forEach((button) => {
+      button.addEventListener("click", () => emitWithName("join-room", { code: button.dataset.roomCode }));
     });
   }
 
@@ -344,6 +421,7 @@
           <div><p>${t("inviteFriends")}</p><strong>${escapeHtml(roomState.code)}</strong></div>
           <span aria-hidden="true" style="font-size: 24px">✳</span>
         </div>
+        ${isHost ? `<button id="show-qr" class="button secondary" style="margin-bottom: 14px" type="button">${t("qrInvite")}</button>` : ""}
         ${isHost
           ? `<button id="start-game" class="button" ${online < 3 ? "disabled" : ""}>${t("startGame")} <span aria-hidden="true">→</span></button>
              <p class="hint">${online < 3 ? t("needTwoFriends") : t("readyToDeal")}</p>`
@@ -356,6 +434,10 @@
       } catch {
         showToast(t("shareCode", { code: roomState.code }));
       }
+    });
+    document.querySelector("#show-qr")?.addEventListener("click", () => {
+      qrImage.src = `/api/rooms/${encodeURIComponent(roomState.code)}/qr.svg`;
+      qrDialog.showModal();
     });
     document.querySelector("#start-game")?.addEventListener("click", () => socket.emit("start-game"));
   }
@@ -465,6 +547,7 @@
 
   socket.on("connect", () => {
     connectionError = "";
+    socket.emit("list-public-rooms");
     const code = localStorage.getItem(storageKeys.roomCode);
     if (code) socket.emit("resume-room", { code, playerId });
     else render();
@@ -488,6 +571,12 @@
   socket.on("room-joined", ({ code, playerId: returnedId }) => {
     localStorage.setItem(storageKeys.playerId, returnedId);
     localStorage.setItem(storageKeys.roomCode, code);
+    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+  });
+
+  socket.on("public-rooms", (rooms) => {
+    publicRooms = rooms;
+    if (!roomState) render();
   });
 
   socket.on("room-state", (state) => {
@@ -513,6 +602,7 @@
     selectedVote = "";
     connectionError = "";
     localStorage.removeItem(storageKeys.roomCode);
+    socket.emit("list-public-rooms");
     render();
   });
 
@@ -545,6 +635,20 @@
   });
 
   leaveButton.addEventListener("click", () => socket.emit("leave-room"));
+  document.querySelector("#close-qr").addEventListener("click", () => qrDialog.close());
+  qrDialog.addEventListener("click", (event) => {
+    if (event.target === qrDialog) qrDialog.close();
+  });
+  document.querySelector("#copy-invite").addEventListener("click", async () => {
+    const inviteUrl = new URL("/", location.href);
+    inviteUrl.searchParams.set("join", roomState.code);
+    try {
+      await navigator.clipboard.writeText(inviteUrl.toString());
+      showToast(t("inviteCopied"));
+    } catch {
+      showToast(inviteUrl.toString());
+    }
+  });
   languageSelect.addEventListener("change", () => {
     const nextLanguage = languageSelect.value;
     if (roomState) {
